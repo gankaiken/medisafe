@@ -1,0 +1,19 @@
+{
+  "name": "silverguard-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/backend",
+    "apps/web",
+    "packages/contracts"
+  ],
+  "scripts": {
+    "dev:backend": "npm run start:dev -w apps/backend",
+    "dev:web": "npm run dev -w apps/web",
+    "build": "npm run build -w packages/contracts && npm run build -w apps/backend && npm run build -w apps/web",
+    "lint": "npm run lint -w apps/backend && npm run lint -w apps/web",
+    "seed:normal": "npm run seed:normal -w apps/backend",
+    "seed:amber": "npm run seed:amber -w apps/backend",
+    "seed:red": "npm run seed:red -w apps/backend"
+  }
+}

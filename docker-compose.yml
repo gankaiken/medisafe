@@ -1,0 +1,28 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_pub -h localhost -t healthcheck -m ok || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -c "npm install && npm run build -w apps/backend && node apps/backend/dist/apps/backend/src/main.js"
+    volumes:
+      - ./:/app
+    env_file:
+      - .env
+    environment:
+      MQTT_URL: mqtt://mosquitto:1883
+    ports:
+      - "4000:4000"
+    depends_on:
+      mosquitto:
+        condition: service_healthy
