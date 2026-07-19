@@ -162,6 +162,10 @@ export type LedgerEntry = {
 
 export type PatientListRow = PatientListItem & {
   deviceStatus: string;
+  deviceLastSeenAt?: string | null;
   latestReadingTime: string | null;
   activeAlertSeverity: "AMBER" | "RED" | null;
+  triageLevel: "CRITICAL" | "WARNING" | "STABLE";
+  trend: "WORSENING" | "IMPROVING" | "STABLE";
+  riskChangeLabel: string;
 };

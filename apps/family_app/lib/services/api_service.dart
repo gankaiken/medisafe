@@ -10,17 +10,14 @@ class ApiService {
 
   final http.Client _client;
   String? _accessToken;
-  // =========================================================================
-  // 🟢 DEMO CONFIGURATION 🟢
-  // Set this to your desktop's exact Wi-Fi IPv4 address when using a real phone.
-  // Example: 'http://192.168.1.100:4000'
-  // Leave empty ('') to automatically test using Google Chrome or Emulators.
-  // =========================================================================
-  static const String DEMO_LAN_IP = '';
 
-  final String _baseUrl = DEMO_LAN_IP.isNotEmpty 
-      ? DEMO_LAN_IP 
-      : (kIsWeb ? 'http://127.0.0.1:4000' : 'http://10.0.2.2:4000');
+  // Demo configuration:
+  // Set this to your laptop's Wi-Fi IPv4 address when testing on a real phone.
+  // Example: 'http://192.168.1.100:4000'
+  // Leave empty to use sensible defaults for web, Windows desktop, and Android emulator.
+  static const String demoLanIp = 'http://192.168.68.111:4000';
+
+  late final String _baseUrl = _resolveBaseUrl();
 
   Future<Session> login(String email, String password) async {
     try {
@@ -34,10 +31,12 @@ class ApiService {
       _accessToken = json['accessToken'] as String?;
       return Session.fromJson(json['user'] as Map<String, dynamic>);
     } catch (e) {
-      if (e.toString().contains('Failed to fetch') || e.toString().contains('ClientException') || e.toString().contains('Connection refused')) {
+      if (e.toString().contains('Failed to fetch') ||
+          e.toString().contains('ClientException') ||
+          e.toString().contains('Connection refused')) {
         throw Exception(
-          'Could not connect to the MediSafe Hub.\n\n'
-          'Presenter Fix: Update DEMO_LAN_IP in api_service.dart to match your strict laptop IP (e.g., 192.168.1.X) instead of loopback.',
+          'Could not connect to the MediSafe backend.\n\n'
+          'If you are testing on a real phone, set demoLanIp in api_service.dart to your laptop IPv4 address.',
         );
       }
       rethrow;
@@ -95,7 +94,8 @@ class ApiService {
       '/family/patient-links',
       body: {
         'patientId': patientId,
-        if (relationship != null && relationship.isNotEmpty) 'relationship': relationship,
+        if (relationship != null && relationship.isNotEmpty)
+          'relationship': relationship,
       },
     );
     return Session.fromJson(json);
@@ -106,7 +106,8 @@ class ApiService {
     return NotificationSettings.fromJson(json);
   }
 
-  Future<NotificationSettings> updateNotificationSettings(NotificationSettings settings) async {
+  Future<NotificationSettings> updateNotificationSettings(
+      NotificationSettings settings) async {
     final json = await _requestJson(
       '/settings/notifications',
       method: 'PUT',
@@ -134,7 +135,8 @@ class ApiService {
   }
 
   Future<Map<String, dynamic>> _requestMap(String path) async {
-    final response = await _client.get(Uri.parse('$_baseUrl$path'), headers: _headers());
+    final response =
+        await _client.get(Uri.parse('$_baseUrl$path'), headers: _headers());
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(response.body);
     }
@@ -142,7 +144,8 @@ class ApiService {
   }
 
   Future<List<dynamic>> _requestList(String path) async {
-    final response = await _client.get(Uri.parse('$_baseUrl$path'), headers: _headers());
+    final response =
+        await _client.get(Uri.parse('$_baseUrl$path'), headers: _headers());
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(response.body);
     }
@@ -154,5 +157,20 @@ class ApiService {
       'Content-Type': 'application/json',
       if (_accessToken != null) 'Authorization': 'Bearer $_accessToken',
     };
+  }
+
+  String _resolveBaseUrl() {
+    if (kIsWeb) {
+      return 'http://127.0.0.1:4000';
+    }
+
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return demoLanIp.isNotEmpty ? demoLanIp : 'http://10.0.2.2:4000';
+      case TargetPlatform.windows:
+        return 'http://127.0.0.1:4000';
+      default:
+        return 'http://127.0.0.1:4000';
+    }
   }
 }

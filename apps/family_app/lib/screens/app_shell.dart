@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../demo/demo_scenario.dart';
 import '../models/app_models.dart';
 import '../services/api_service.dart';
 import 'alert_detail_page.dart';
@@ -20,6 +21,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final ApiService _api = ApiService();
+  final DemoScenarioController _demoScenario = DemoScenarioController.instance;
 
   Session? _session;
   List<PatientSummary> _patients = const [];
@@ -148,31 +150,40 @@ class _AppShellState extends State<AppShell> {
       );
     }
 
+    final demoState = _demoScenario.state;
+    final demoPatientDetail = _demoScenario.applyPatientDetail(_patientDetail);
+    final demoReadings = _demoScenario.applyReadings(_readings, _linkedPatient?.id ?? '');
+    final demoAlerts = _demoScenario.applyAlerts(_alerts, _linkedPatient?.id);
+
     final pages = [
       HomeDashboardPage(
         loading: _loading,
         error: _error,
         patient: _linkedPatient,
-        detail: _patientDetail,
-        alerts: _alerts,
+        detail: demoPatientDetail,
+        alerts: demoAlerts,
+        demoEmergencyActive: demoState.active,
+        demoTriggeredAt: demoState.triggeredAt,
         onRefresh: _refreshCurrent,
         onOpenAlerts: () => setState(() => _currentIndex = 2),
       ),
       VitalsHistoryPage(
         loading: _loading,
         error: _error,
-        readings: _readings,
+        readings: demoReadings,
         onRefresh: _refreshCurrent,
       ),
       AlertsInboxPage(
         loading: _loading,
         error: _error,
-        alerts: _alerts,
+        alerts: demoAlerts,
+        demoEmergencyActive: demoState.active,
+        demoTriggeredAt: demoState.triggeredAt,
         onRefresh: _refreshCurrent,
         onOpenAlert: (alert) async {
           await Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => AlertDetailPage(alert: alert),
+              builder: (_) => AlertDetailPage(alert: alert, demoEmergencyActive: demoState.active),
             ),
           );
         },
@@ -200,11 +211,39 @@ class _AppShellState extends State<AppShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('🛡️ MediSafe Family'),
+        title: const Text('MediSafe Family'),
         actions: [
           IconButton(
             onPressed: _refreshCurrent,
             icon: const Icon(Icons.refresh),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'simulate') {
+                setState(() {
+                  _demoScenario.simulateEmergency();
+                  _currentIndex = 2;
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Demo emergency reading triggered. Family alert is now active.')),
+                );
+              } else if (value == 'reset') {
+                setState(_demoScenario.reset);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Demo reset. Family app restored to the safe baseline view.')),
+                );
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'simulate',
+                child: Text('Simulate Emergency Reading'),
+              ),
+              PopupMenuItem(
+                value: 'reset',
+                child: Text('Reset Demo'),
+              ),
+            ],
           ),
         ],
       ),

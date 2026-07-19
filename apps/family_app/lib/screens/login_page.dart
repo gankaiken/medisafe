@@ -42,8 +42,15 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('🛡️ MediSafe', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Color(0xFF0E7C66))),
-                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.asset(
+                      'assets/images/medisafe-logo.jpeg',
+                      height: 96,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   Text('Family Sign In', style: Theme.of(context).textTheme.headlineSmall),
                   const SizedBox(height: 16),
                   TextField(
@@ -60,9 +67,7 @@ class _LoginPageState extends State<LoginPage> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: widget.loading
-                          ? null
-                          : () => widget.onLogin(_email.text, _password.text),
+                      onPressed: widget.loading ? null : () => widget.onLogin(_email.text, _password.text),
                       child: Text(widget.loading ? 'Signing in...' : 'Login'),
                     ),
                   ),

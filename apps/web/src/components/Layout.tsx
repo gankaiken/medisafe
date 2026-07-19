@@ -11,7 +11,8 @@ export function Layout({ session, onLogout }: LayoutProps) {
     <div className="shell">
       <aside className="sidebar">
         <Link to="/patients" className="brand">
-          🛡️ MediSafe
+          <img src="/medisafe-logo.jpeg" alt="MediSafe logo" className="brand-logo" />
+          <span>MediSafe</span>
         </Link>
         <div className="session-card">
           <strong>{session.name}</strong>

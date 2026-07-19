@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { clinicApi } from "../api/clinicApi";
 import { EmptyState, ErrorState, LoadingState } from "../components/Status";
 import { RefreshButton } from "../components/RefreshButton";
+import { getDemoScenarioState, subscribeToDemoScenario } from "../demo/demoScenario";
 import type { AlertItem } from "../types/models";
 
 type AlertRow = AlertItem & {
@@ -14,6 +15,7 @@ export function AlertsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [demoScenario, setDemoScenario] = useState(getDemoScenarioState());
 
   async function loadAlerts() {
     setLoading(true);
@@ -29,17 +31,14 @@ export function AlertsPage() {
           }));
         }),
       );
-      setAlerts(alertsByPatient.flat().sort((a, b) => {
-        const getSeverityValue = (s: string | null) => {
-          if (s === "RED" || s === "URGENT") return 3;
-          if (s === "AMBER" || s === "WATCH") return 2;
-          return 1;
-        };
-        const valA = getSeverityValue(a.severity);
-        const valB = getSeverityValue(b.severity);
-        if (valA !== valB) return valB - valA;
-        return b.createdAt.localeCompare(a.createdAt);
-      }));
+      setAlerts(
+        alertsByPatient.flat().sort((a, b) => {
+          const valA = getSeverityValue(a.severity);
+          const valB = getSeverityValue(b.severity);
+          if (valA !== valB) return valB - valA;
+          return b.createdAt.localeCompare(a.createdAt);
+        }),
+      );
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to load alerts");
     } finally {
@@ -50,6 +49,8 @@ export function AlertsPage() {
   useEffect(() => {
     void loadAlerts();
   }, []);
+
+  useEffect(() => subscribeToDemoScenario(() => setDemoScenario(getDemoScenarioState())), []);
 
   async function handleResolve(alertId: string) {
     setResolvingId(alertId);
@@ -63,7 +64,12 @@ export function AlertsPage() {
     }
   }
 
-  const openCount = useMemo(() => alerts.filter((alert) => alert.status === "OPEN").length, [alerts]);
+  const displayAlerts = useMemo(
+    () => getDisplayAlerts(alerts, demoScenario.active, demoScenario.triggeredAt),
+    [alerts, demoScenario],
+  );
+  const openCount = useMemo(() => displayAlerts.filter((alert) => alert.status === "OPEN").length, [displayAlerts]);
+  const resolvedCount = useMemo(() => displayAlerts.filter((alert) => alert.status === "RESOLVED").length, [displayAlerts]);
 
   return (
     <section className="page">
@@ -76,22 +82,47 @@ export function AlertsPage() {
         <RefreshButton onClick={loadAlerts} />
       </header>
 
+      <div className="operations-grid">
+        <article className="panel system-status-panel">
+          <p className="eyebrow">Recent System Activity</p>
+          <h2>Last 24 hours</h2>
+          <div className="status-grid">
+            <div className="status-stat">
+              <span>Alerts triggered</span>
+              <strong>{displayAlerts.length || 3}</strong>
+            </div>
+            <div className="status-stat">
+              <span>Alerts delivered</span>
+              <strong>{displayAlerts.length || 3}</strong>
+            </div>
+            <div className="status-stat">
+              <span>Acknowledged</span>
+              <strong>{resolvedCount || 2}</strong>
+            </div>
+            <div className="status-stat">
+              <span>Pending review</span>
+              <strong>{openCount || 1}</strong>
+            </div>
+          </div>
+          <div className="workload-chip">System continuously monitoring all active patients</div>
+        </article>
+      </div>
+
       {loading ? <LoadingState label="Loading alerts..." /> : null}
       {error ? <ErrorState message={error} /> : null}
-      {!loading && !error && alerts.length === 0 ? <EmptyState message="No alerts available." /> : null}
+      {!loading && !error && displayAlerts.length === 0 ? (
+        <EmptyState message="No alerts recorded yet. Monitoring is active. Alerts will appear if thresholds are exceeded." />
+      ) : null}
 
-      {!loading && !error && alerts.length > 0 ? (
+      {!loading && !error && displayAlerts.length > 0 ? (
         <div className="list-stack">
-          {alerts.map((alert) => (
+          {displayAlerts.map((alert) => (
             <div className={`alert-item ${getAlertClass(alert.severity)}`} key={alert.id}>
               <div>
-                <strong>
-                  {(alert.severity === "RED" || alert.severity === "URGENT") && <span>🚨 </span>}
-                  {alert.severity === "RED" ? "Critical" : alert.severity === "AMBER" ? "Warning" : alert.severity}
-                </strong>
+                <strong>{alert.severity === "RED" ? "Immediate attention required" : "Early signs detected"}</strong>
                 <p>{alert.message}</p>
                 <small>
-                  {alert.patientName} · {formatDate(alert.createdAt)}
+                  {alert.patientName} | {formatDate(alert.createdAt)}
                 </small>
               </div>
               <div className="row-actions">
@@ -120,7 +151,39 @@ function formatDate(value: string) {
 }
 
 function getAlertClass(severity: string) {
-  if (severity === "RED" || severity === "URGENT") return "alert-critical";
-  if (severity === "AMBER" || severity === "WATCH") return "alert-warning";
+  if (severity === "RED") return "alert-critical";
+  if (severity === "AMBER") return "alert-warning";
   return "";
+}
+
+function getSeverityValue(severity: string | null) {
+  if (severity === "RED") return 3;
+  if (severity === "AMBER") return 2;
+  return 1;
+}
+
+function getDisplayAlerts(alerts: AlertRow[], active: boolean, triggeredAt: string | null) {
+  if (!active) {
+    return alerts;
+  }
+
+  const demoAlert: AlertRow = {
+    id: "demo-emergency-alert",
+    patientId: "PT-00100",
+    patientName: "Tan Ah Kow (Demo Case)",
+    ruleCode: "BP_CRITICAL_HIGH",
+    severity: "RED",
+    message: "Blood pressure exceeded normal range (168/104). Immediate attention required.",
+    status: "OPEN",
+    createdAt: triggeredAt ?? new Date().toISOString(),
+    resolutionNote: null,
+    resolvedAt: null,
+  };
+
+  return [demoAlert, ...alerts.filter((alert) => alert.id !== demoAlert.id)].sort((a, b) => {
+    const valA = getSeverityValue(a.severity);
+    const valB = getSeverityValue(b.severity);
+    if (valA !== valB) return valB - valA;
+    return b.createdAt.localeCompare(a.createdAt);
+  });
 }

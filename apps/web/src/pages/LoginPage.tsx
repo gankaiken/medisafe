@@ -38,8 +38,14 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   return (
     <main className="login-page">
       <section className="panel login-panel">
+        <div className="login-logo-wrap">
+          <img src="/medisafe-logo.jpeg" alt="MediSafe logo" className="login-logo" />
+        </div>
         <p className="eyebrow">Clinic Dashboard</p>
-        <h1>Sign in to monitor patient vitals, triage clinical alerts, and manage threshold configurations.</h1>
+        <h1>Monitor patients before they reach emergency.</h1>
+        <p className="page-subtitle">
+          Real-time triage and early detection for home-monitored elderly patients.
+        </p>
         <form className="stack" onSubmit={handleSubmit}>
           <label>
             Email
